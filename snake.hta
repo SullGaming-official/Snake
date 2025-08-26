@@ -1,0 +1,179 @@
+<html>
+<head>
+  <title>Snake</title>
+  <HTA:APPLICATION 
+    ID="SnakeHTA"
+    APPLICATIONNAME="Snake"
+    BORDER="thin"
+    CAPTION="yes"
+    SHOWINTASKBAR="yes"
+    SINGLEINSTANCE="yes"
+    WINDOWSTATE="normal">
+  <style>
+    body { background-color: black; color: white; font-family: monospace; text-align: center; }
+    #gameArea {
+      width: 400px;
+      height: 400px;
+      background-color: #222;
+      position: relative;
+      margin: auto;
+      border: 2px solid lime;
+    }
+    .segment, .food {
+      width: 20px;
+      height: 20px;
+      position: absolute;
+    }
+    .segment { background-color: lime; }
+    .food { background-color: red; }
+    #restartBtn {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #444;
+      color: white;
+      border: 1px solid lime;
+      cursor: pointer;
+      display: none;
+    }
+    #scoreDisplay {
+      margin-top: 10px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+<div id="gameArea"></div>
+<div id="scoreDisplay">Score: 0 | Best: 0</div>
+<button id="restartBtn" onclick="startGame()">Restart</button>
+
+<script language="javascript">
+var gameArea = document.getElementById("gameArea");
+var restartBtn = document.getElementById("restartBtn");
+var scoreDisplay = document.getElementById("scoreDisplay");
+
+var gridSize = 20;
+var snake, direction, food, gameLoop, score, bestScore;
+var bestPath;
+
+function ensureFolderPath(path) {
+  var fso = new ActiveXObject("Scripting.FileSystemObject");
+  var parts = path.split("\\");
+  var current = parts[0];
+  for (var i = 1; i < parts.length; i++) {
+    current += "\\" + parts[i];
+    if (!fso.FolderExists(current)) {
+      fso.CreateFolder(current);
+    }
+  }
+}
+
+function getBestPath() {
+  var shell = new ActiveXObject("WScript.Shell");
+  var username = shell.ExpandEnvironmentStrings("%USERNAME%");
+  var folder = "C:\\Users\\" + username + "\\AppData\\Local\\SullGaming\\Snake";
+  ensureFolderPath(folder);
+
+  var fso = new ActiveXObject("Scripting.FileSystemObject");
+  bestPath = folder + "\\best.txt";
+
+  if (!fso.FileExists(bestPath)) {
+    var file = fso.CreateTextFile(bestPath, true);
+    file.WriteLine("0");
+    file.Close();
+  }
+
+  var file = fso.OpenTextFile(bestPath, 1);
+  var val = parseInt(file.ReadLine(), 10);
+  file.Close();
+  return isNaN(val) ? 0 : val;
+}
+
+function saveBestScore(score) {
+  var fso = new ActiveXObject("Scripting.FileSystemObject");
+  var file = fso.OpenTextFile(bestPath, 2, true);
+  file.WriteLine(score.toString());
+  file.Close();
+}
+
+function draw() {
+  gameArea.innerHTML = "";
+
+  for (var i = 0; i < snake.length; i++) {
+    var seg = document.createElement("div");
+    seg.className = "segment";
+    seg.style.left = (snake[i].x * gridSize) + "px";
+    seg.style.top = (snake[i].y * gridSize) + "px";
+    gameArea.appendChild(seg);
+  }
+
+  var f = document.createElement("div");
+  f.className = "food";
+  f.style.left = (food.x * gridSize) + "px";
+  f.style.top = (food.y * gridSize) + "px";
+  gameArea.appendChild(f);
+
+  scoreDisplay.innerText = "Score: " + score + " | Best: " + bestScore;
+}
+
+function update() {
+  var head = {x: snake[0].x + direction.x, y: snake[0].y + direction.y};
+  snake.unshift(head);
+
+  if (head.x == food.x && head.y == food.y) {
+    score++;
+    food = {
+      x: Math.floor(Math.random() * (400 / gridSize)),
+      y: Math.floor(Math.random() * (400 / gridSize))
+    };
+  } else {
+    snake.pop();
+  }
+
+  if (head.x < 0 || head.y < 0 || head.x >= 400 / gridSize || head.y >= 400 / gridSize || collision(head)) {
+    clearInterval(gameLoop);
+    if (score > bestScore) {
+      bestScore = score;
+      saveBestScore(bestScore);
+    }
+    restartBtn.style.display = "inline-block";
+    return;
+  }
+
+  draw();
+}
+
+function collision(head) {
+  for (var i = 1; i < snake.length; i++) {
+    if (snake[i].x == head.x && snake[i].y == head.y) return true;
+  }
+  return false;
+}
+
+document.onkeydown = function() {
+  var e = window.event;
+  if (!e) return;
+
+  var code = e.keyCode;
+  if (code == 37 && direction.x != 1) direction = {x: -1, y: 0};
+  if (code == 38 && direction.y != 1) direction = {x: 0, y: -1};
+  if (code == 39 && direction.x != -1) direction = {x: 1, y: 0};
+  if (code == 40 && direction.y != -1) direction = {x: 0, y: 1};
+};
+
+function startGame() {
+  snake = [{x: 10, y: 10}];
+  direction = {x: 1, y: 0};
+  food = {x: 15, y: 15};
+  score = 0;
+  bestScore = getBestPath();
+  restartBtn.style.display = "none";
+  draw();
+  clearInterval(gameLoop);
+  gameLoop = setInterval(update, 150);
+}
+
+startGame();
+</script>
+</body>
+</html>
